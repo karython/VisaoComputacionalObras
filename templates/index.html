@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de Azulejos V12 - Detecção Acumulativa</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 2em;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.1em;
+            font-weight: 400;
+        }
+
+        .version-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 700;
+            margin-top: 10px;
+        }
+
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-start {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-start:hover {
+            background: #059669;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-stop {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-stop:hover {
+            background: #dc2626;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(239, 68, 68, 0.3);
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        .video-section {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .section-title {
+            font-size: 1.3em;
+            color: #333;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .video-container {
+            width: 100%;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #000;
+            border: 2px solid #e5e7eb;
+            position: relative;
+        }
+
+        .video-container img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+
+        .color-confirmed {
+            background: #ef4444;
+        }
+
+        .color-candidate {
+            background: #ff9500;
+        }
+
+        .metrics-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .metric-card {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            border-left: 4px solid #667eea;
+        }
+
+        .metric-title {
+            font-size: 0.95em;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .metric-value {
+            font-size: 2.5em;
+            font-weight: 700;
+            color: #333;
+            line-height: 1.2;
+        }
+
+        .metric-unit {
+            font-size: 0.5em;
+            color: #999;
+            margin-left: 5px;
+            font-weight: 400;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .status-active {
+            background: #10b981;
+            color: white;
+        }
+
+        .status-inactive {
+            background: #ef4444;
+            color: white;
+        }
+
+        .status-pending {
+            background: #ff9500;
+            color: white;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 35px;
+            background: #e5e7eb;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-top: 12px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .info-item {
+            background: #f9fafb;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 3px solid #667eea;
+        }
+
+        .info-label {
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 6px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .info-value {
+            font-size: 1.4em;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .productivity-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-left: none;
+        }
+
+        .productivity-card .metric-title,
+        .productivity-card .info-label {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .productivity-card .metric-value,
+        .productivity-card .info-value {
+            color: white;
+        }
+
+        .productivity-card .info-item {
+            background: rgba(255, 255, 255, 0.15);
+            border-left: 3px solid rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(10px);
+        }
+
+        .velocity-badge {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.8em;
+            font-weight: 700;
+            display: inline-block;
+            margin-top: 8px;
+        }
+
+        .velocity-badge.slow {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+
+        /* NOVO: Card de detecção */
+        .detection-card {
+            border-left-color: #ff9500;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Monitor de Azulejos V12</h1>
+            <p class="subtitle">Sistema de Detecção Acumulativa e Persistente</p>
+            <span class="version-badge"> Detecção Otimizada</span>
+        </header>
+
+        <div class="controls">
+            <button class="btn btn-start" onclick="startProcessing()">Iniciar Monitoramento</button>
+            <button class="btn btn-stop" onclick="stopProcessing()">Parar Sistema</button>
+        </div>
+
+        <div class="main-content">
+            <div class="video-section">
+                <h2 class="section-title">Vídeo em Tempo Real</h2>
+                <div class="video-container">
+                    <img src="/video_feed" alt="Video Feed">
+                </div>
+                
+                <!-- Legenda -->
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color color-confirmed"></div>
+                        <span><strong>Vermelho:</strong> Azulejos Confirmados</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color color-candidate"></div>
+                        <span><strong>Laranja:</strong> Candidatos (aguardando confirmação)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="metrics-section">
+                <!-- Contagem Total -->
+                <div class="metric-card">
+                    <div class="metric-title"> Azulejos Confirmados</div>
+                    <div class="metric-value">
+                        <span id="total-azulejos">0</span>
+                        <span class="metric-unit">/ <span id="total-cells">0</span></span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill" style="width: 0%">
+                            <span id="progress-text">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NOVO: Candidatos -->
+                <div class="metric-card detection-card">
+                    <div class="metric-title"> Sistema de Detecção</div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-label">Candidatos</div>
+                            <div class="info-value"><span id="total-candidatos">0</span></div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Detecções/Frame</div>
+                            <div class="info-value"><span id="detections-per-frame">0</span></div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 12px; font-size: 0.85em; color: #666;">
+                         Candidatos precisam ser vistos <strong>3 vezes</strong> para confirmação
+                    </div>
+                </div>
+
+                <!-- Área Total -->
+                <div class="metric-card">
+                    <div class="metric-title">Área Revestida</div>
+                    <div class="metric-value">
+                        <span id="area-total">0.00</span>
+                        <span class="metric-unit">m²</span>
+                    </div>
+                </div>
+
+                <!-- Tempo Total -->
+                <div class="metric-card">
+                    <div class="metric-title">Tempo Decorrido</div>
+                    <div class="metric-value" id="elapsed-time" style="font-size: 2em;">
+                        00h 00m 00s
+                    </div>
+                </div>
+
+                <!-- VELOCIDADE ATUAL -->
+                <div class="metric-card productivity-card">
+                    <div class="metric-title">⚡ Velocidade Atual (5min)</div>
+                    <div class="metric-value">
+                        <span id="tiles-per-hour-current">0.0</span>
+                        <span class="metric-unit">azulejos/h</span>
+                    </div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-label">Última Hora</div>
+                            <div class="info-value"><span id="tiles-last-hour">0</span></div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Meta/Hora</div>
+                            <div class="info-value">20</div>
+                        </div>
+                    </div>
+                    <div id="velocity-status" class="velocity-badge">Inicializando...</div>
+                </div>
+
+                <!-- Média Histórica -->
+                <div class="metric-card">
+                    <div class="metric-title"> Média Histórica Total</div>
+                    <div class="metric-value">
+                        <span id="tiles-per-hour-avg">0.0</span>
+                        <span class="metric-unit">azulejos/h</span>
+                    </div>
+                </div>
+
+                <!-- Previsão -->
+                <div class="metric-card">
+                    <div class="metric-title"> Previsão de Término</div>
+                    <div class="metric-value" id="estimated-completion" style="font-size: 1.5em;">
+                        Calculando...
+                    </div>
+                    <div class="info-item" style="margin-top: 15px;">
+                        <div class="info-label">Azulejos Restantes</div>
+                        <div class="info-value"><span id="remaining-tiles">0</span></div>
+                    </div>
+                </div>
+
+                <!-- Status do Sistema -->
+                <div class="metric-card">
+                    <div class="metric-title">Status do Sistema</div>
+                    <span id="system-status" class="status-badge status-inactive">Sistema Inativo</span>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-label">Frames</div>
+                            <div class="info-value"><span id="frame-count">0</span></div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Confiança YOLO</div>
+                            <div class="info-value">85%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function startProcessing() {
+            fetch('/start_processing', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({video_source: 'cenaGravadaCompleta.mp4'})
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log(' Sistema V12 iniciado:', data);
+            })
+            .catch(error => {
+                console.error(' Erro ao iniciar:', error);
+            });
+        }
+
+        function stopProcessing() {
+            fetch('/stop_processing', {method: 'POST'})
+            .then(response => response.json())
+            .then(data => {
+                console.log('⏹ Sistema parado:', data);
+            });
+        }
+
+        function updateMetrics() {
+            fetch('/get_metrics')
+            .then(response => response.json())
+            .then(data => {
+                // Azulejos confirmados
+                document.getElementById('total-azulejos').textContent = data.total_azulejos || 0;
+                document.getElementById('total-cells').textContent = data.total_cells || 0;
+                
+                // NOVO: Candidatos e detecções
+                document.getElementById('total-candidatos').textContent = data.total_candidatos || 0;
+                document.getElementById('detections-per-frame').textContent = data.detections_per_frame || 0;
+                
+                // Área
+                document.getElementById('area-total').textContent = (data.area_total_m2 || 0).toFixed(2);
+                
+                // Tempo
+                document.getElementById('elapsed-time').textContent = data.elapsed_time || '00h 00m 00s';
+                
+                // Velocidade atual
+                const velocidadeAtual = data.tiles_per_hour || 0;
+                document.getElementById('tiles-per-hour-current').textContent = velocidadeAtual.toFixed(1);
+                
+                // Status velocidade
+                const velocityBadge = document.getElementById('velocity-status');
+                const meta = 20;
+                
+                if (velocidadeAtual === 0) {
+                    velocityBadge.textContent = 'Inicializando...';
+                    velocityBadge.className = 'velocity-badge';
+                } else if (velocidadeAtual >= meta) {
+                    velocityBadge.textContent = ` Acima da meta (${((velocidadeAtual/meta)*100).toFixed(0)}%)`;
+                    velocityBadge.className = 'velocity-badge';
+                } else {
+                    velocityBadge.textContent = ` Abaixo da meta (${((velocidadeAtual/meta)*100).toFixed(0)}%)`;
+                    velocityBadge.className = 'velocity-badge slow';
+                }
+                
+                // Média histórica
+                document.getElementById('tiles-per-hour-avg').textContent = 
+                    (data.tiles_per_hour_avg || 0).toFixed(1);
+                
+                // Última hora
+                document.getElementById('tiles-last-hour').textContent = data.tiles_last_hour || 0;
+                
+                // Previsão
+                document.getElementById('estimated-completion').textContent = 
+                    data.estimated_completion || 'Calculando...';
+                
+                // Restantes
+                const remaining = Math.max(0, (data.total_cells || 0) - (data.total_azulejos || 0));
+                document.getElementById('remaining-tiles').textContent = remaining;
+                
+                // Progresso
+                const progress = data.total_cells > 0 
+                    ? Math.round((data.total_azulejos / data.total_cells) * 100)
+                    : 0;
+                document.getElementById('progress-fill').style.width = progress + '%';
+                document.getElementById('progress-text').textContent = progress + '%';
+                
+                // Frames
+                document.getElementById('frame-count').textContent = data.frame_count || 0;
+                
+                // Status sistema
+                const statusBadge = document.getElementById('system-status');
+                if (data.total_candidatos > 0 && data.total_azulejos === 0) {
+                    statusBadge.textContent = ' Detectando Candidatos';
+                    statusBadge.className = 'status-badge status-pending';
+                } else if (data.total_azulejos > 0) {
+                    statusBadge.textContent = ' Sistema Ativo';
+                    statusBadge.className = 'status-badge status-active';
+                } else {
+                    statusBadge.textContent = ' Sistema Inativo';
+                    statusBadge.className = 'status-badge status-inactive';
+                }
+            })
+            .catch(error => console.error('Erro ao atualizar:', error));
+        }
+
+        // Atualiza a cada 500ms
+        setInterval(updateMetrics, 500);
+        updateMetrics();
+    </script>
+</body>
+</html>
